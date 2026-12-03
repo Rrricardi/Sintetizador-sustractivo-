@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sintetizador analógico sustractivo · Diagrama de flujo de señales</title>
+<style>
+  :root{
+    --bg:#08111f; --card:#0f1c30; --inner:#0a1526; --line:#2a4263;
+    --text:#e6eef9; --muted:#93a8c6; --part:#c3d3ea;
+    --audio:#38a8ff; --cv:#ff9a2e; --gate:#35d07f; --mod:#c58bff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text); min-height:100vh; padding:16px;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background-image:
+      linear-gradient(rgba(80,130,200,.07) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(80,130,200,.07) 1px,transparent 1px);
+    background-size:24px 24px;
+  }
+  header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;max-width:1800px;margin:0 auto 14px}
+  h1{font-size:clamp(1.15rem,2vw,1.7rem)}
+  header p{color:var(--muted);font-size:.9rem;margin-top:4px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:.85rem}
+  .legend li{display:flex;align-items:center;gap:8px}
+  .legend i{width:34px;border-top:4px solid}
+  .hint{display:none;color:var(--muted);font-size:.8rem;margin-bottom:6px}
+  .scroller{overflow-x:auto;max-width:1800px;margin:0 auto}
+  svg{display:block;width:100%;min-width:1100px;height:auto}
+  @media (max-width:1130px){.hint{display:block}}
+  @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}svg{min-width:0}}
+
+  text{fill:var(--text);font-size:13px}
+  .t{font-size:19px;font-weight:700}
+  .s{fill:var(--muted);font-size:13px}
+  .m{text-anchor:middle}
+  .e{text-anchor:end}
+  .b{font-weight:700}
+  .card{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+  .inner{fill:var(--inner);stroke:var(--line)}
+  .group{fill:none;stroke:var(--muted);stroke-dasharray:3 5}
+  .sch{fill:none;stroke:var(--part);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+  .amp{fill:var(--inner);stroke:var(--part);stroke-width:2}
+  .dot{fill:var(--part)}
+  .wave{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+  .w{fill:none;stroke-width:3.5;stroke-linejoin:round}
+  .audio{stroke:var(--audio)} .cv{stroke:var(--cv)} .gate{stroke:var(--gate)}
+  .mod{stroke:var(--mod);stroke-dasharray:8 6}
+  .opt{stroke:var(--cv);stroke-dasharray:12 6}
+  .ta{fill:var(--audio)} .tc{fill:var(--cv)} .tg{fill:var(--gate)} .tm{fill:var(--mod)}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Sintetizador analógico sustractivo</h1>
+    <p>Diagrama de flujo de señales: Control → VCO → VCF → VCA → Salida</p>
+  </div>
+  <ul class="legend" aria-label="Código de colores de los cables">
+    <li><i style="border-color:var(--audio)"></i>Audio</li>
+    <li><i style="border-color:var(--cv)"></i>CV (voltaje de control)</li>
+    <li><i style="border-color:var(--gate)"></i>Gate (disparo)</li>
+    <li><i style="border-color:var(--mod);border-top-style:dashed"></i>Modulación LFO</li>
+    <li><i style="border-color:var(--cv);border-top-style:dashed"></i>CV opcional</li>
+  </ul>
+</header>
+
+<p class="hint">Desliza horizontalmente para ver todo el esquema →</p>
+<main class="scroller">
+<svg viewBox="0 0 1600 960" role="img" aria-label="Teclado, VCO, VCF, VCA, LFO y generador ADSR interconectados">
+  <defs>
+    <marker id="aA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#38a8ff"/></marker>
+    <marker id="aC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff9a2e"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#35d07f"/></marker>
+    <marker id="aM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c58bff"/></marker>
+    <!-- Símbolos reutilizables -->
+    <path id="resV" class="sch" d="M0 0V18L-9 22L9 30L-9 38L9 46L-9 54L0 58V75"/>
+    <g id="gnd" class="sch"><path d="M0 0V8M-14 8H14M-9 14H9M-4 20H4"/></g>
+    <g id="knob">
+      <circle r="24" fill="#1b2c47" stroke="#5a7aa8" stroke-width="2"/>
+      <path d="M-22 22L-27 27M22 22L27 27" stroke="#5a7aa8" stroke-width="2"/>
+      <circle r="3" fill="#e6eef9"/>
+    </g>
+  </defs>
+
+  <!-- ===================== 1. TECLADO ===================== -->
+  <rect class="card" x="20" y="20" width="470" height="920" rx="14"/>
+  <text class="t" x="40" y="50">1 · Control: teclado resistor ladder</text>
+  <text class="s" x="40" y="70">Divisor en serie; cada pulsador toma una tensión</text>
+
+  <text class="b tc" x="100" y="102" text-anchor="middle">+V (5 V)</text>
+  <path class="sch" d="M100 108V120"/>
+  <use href="#resV" x="100" y="120"/><use href="#resV" x="100" y="195"/><use href="#resV" x="100" y="270"/><use href="#resV" x="100" y="345"/><use href="#resV" x="100" y="420"/>
+  <use href="#gnd" x="100" y="495"/>
+  <text class="s e" x="84" y="162">R1 1k</text><text class="s e" x="84" y="237">R2 1k</text><text class="s e" x="84" y="312">R3 1k</text><text class="s e" x="84" y="387">R4 1k</text><text class="s e" x="84" y="462">R5 1k</text>
+
+  <!-- Pulsadores (S3 mostrado presionado) -->
+  <path class="sch" d="M100 120H200M240 120H300 M100 195H200M240 195H300 M100 270H200M240 270H300 M100 345H200M240 345H300 M100 420H200M240 420H300"/>
+  <path class="sch" d="M203 108H237M220 108V98 M203 183H237M220 183V173 M203 333H237M220 333V323 M203 408H237M220 408V398"/>
+  <path class="wave cv" d="M200 267H240M220 267V252"/>
+  <g class="sch">
+    <circle cx="200" cy="120" r="4"/><circle cx="240" cy="120" r="4"/><circle cx="200" cy="195" r="4"/><circle cx="240" cy="195" r="4"/><circle cx="200" cy="270" r="4"/><circle cx="240" cy="270" r="4"/><circle cx="200" cy="345" r="4"/><circle cx="240" cy="345" r="4"/><circle cx="200" cy="420" r="4"/><circle cx="240" cy="420" r="4"/>
+  </g>
+  <g class="dot">
+    <circle cx="100" cy="120" r="4"/><circle cx="100" cy="195" r="4"/><circle cx="100" cy="270" r="4"/><circle cx="100" cy="345" r="4"/><circle cx="100" cy="420" r="4"/>
+    <circle cx="300" cy="195" r="4"/><circle cx="300" cy="270" r="4"/><circle cx="300" cy="345" r="4"/><circle cx="300" cy="420" r="4"/>
+  </g>
+  <text x="312" y="124">S5 · 5 V</text><text x="312" y="199">S4 · 4 V</text><text class="b tc" x="312" y="274">S3 · 3 V (pulsado)</text><text x="312" y="349">S2 · 2 V</text><text x="312" y="424">S1 · 1 V</text>
+
+  <!-- Bus de teclas y pull-down -->
+  <path class="w cv" d="M300 120V575H130V630H160"/>
+  <text class="s" x="290" y="545" text-anchor="end">Bus de teclas</text>
+  <path class="sch" d="M300 450H390"/>
+  <circle class="dot" cx="300" cy="450" r="4"/>
+  <use href="#resV" x="390" y="450"/>
+  <use href="#gnd" x="390" y="525"/>
+  <text class="s" x="406" y="486">R6 1M</text><text class="s" x="406" y="503">pull-down</text>
+
+  <!-- Acondicionamiento TL074 -->
+  <rect class="group" x="35" y="590" width="440" height="335" rx="10"/>
+  <text class="b" x="460" y="614" text-anchor="end">Acondicionamiento · TL074</text>
+  <text class="s e" x="460" y="632">alimentación ±12 V</text>
+
+  <!-- Buffer -->
+  <path class="amp" d="M160 610V690L240 650Z"/>
+  <text class="b" x="167" y="635">+</text><text class="b" x="167" y="675">−</text>
+  <path class="sch" d="M160 670H145V708H265V650"/>
+  <path class="w cv" d="M130 575V630H160"/>
+  <text class="b" x="282" y="680">U1A · Buffer</text>
+  <text class="s" x="282" y="697">seguidor, ganancia ×1</text>
+
+  <!-- Comparador -->
+  <path class="amp" d="M200 765V845L280 805Z"/>
+  <text class="b" x="207" y="790">+</text><text class="b" x="207" y="830">−</text>
+  <path class="w cv" d="M130 630V785H200"/>
+  <circle cx="130" cy="630" r="5" fill="#ff9a2e"/>
+  <path class="sch" d="M200 825H170V850"/>
+  <text class="s m" x="170" y="868">Vref ≈ 0,5 V</text>
+  <text class="b" x="215" y="898">U1B · Comparador</text>
+  <text class="s" x="215" y="915">tecla pulsada → Gate alto</text>
+
+  <!-- Diodo + resistencia: elimina la excursión negativa -->
+  <path class="w gate" d="M280 805H320M346 805H450"/>
+  <path d="M320 793V817L344 805Z" fill="#35d07f"/>
+  <path class="wave gate" d="M346 793V817"/>
+  <text class="s m" x="333" y="783">D1</text>
+  <path class="sch" d="M390 805V812"/>
+  <use href="#resV" x="390" y="808" transform="translate(390 808) scale(.9) translate(-390 -808)"/>
+  <use href="#gnd" x="390" y="875"/>
+  <text class="s" x="404" y="848">R7 10k</text>
+  <circle cx="390" cy="805" r="5" fill="#35d07f"/>
+
+  <!-- ===================== 5. LFO ===================== -->
+  <rect class="card" x="620" y="20" width="360" height="220" rx="14"/>
+  <text class="t" x="640" y="50">5 · LFO</text>
+  <text class="s" x="640" y="69">Oscilador de baja frecuencia (≈ 0,1–20 Hz)</text>
+  <rect class="inner" x="640" y="88" width="150" height="100" rx="8"/>
+  <path class="wave" stroke="#c58bff" d="M652 138C672 90 695 90 715 138S758 186 778 138"/>
+  <text class="s m" x="715" y="208">Onda lenta</text>
+  <use href="#knob" x="845" y="130"/><path class="wave" stroke="#e6eef9" d="M845 130L831 116"/>
+  <use href="#knob" x="925" y="130"/><path class="wave" stroke="#e6eef9" d="M925 130V110"/>
+  <text class="b m" x="845" y="180">Rate</text><text class="b m" x="925" y="180">Depth</text>
+
+  <!-- ===================== 2. VCO ===================== -->
+  <rect class="card" x="560" y="330" width="260" height="340" rx="14"/>
+  <text class="t" x="580" y="360">2 · VCO</text>
+  <text class="s" x="580" y="379">Oscilador controlado por voltaje</text>
+
+  <rect class="inner" x="610" y="398" width="180" height="46" rx="8"/>
+  <rect class="inner" x="610" y="457" width="180" height="46" rx="8" style="stroke:#38a8ff;stroke-width:2"/>
+  <rect class="inner" x="610" y="516" width="180" height="46" rx="8"/>
+  <path class="wave audio" d="M625 433V409H643V433H661V409H679V433"/>
+  <path class="wave audio" d="M625 492L652 468V492L679 468V492"/>
+  <path class="wave audio" d="M625 551L639 527L653 551L667 527L681 551"/>
+  <text x="696" y="426">Cuadrada</text><text class="b" x="696" y="477">Diente de</text><text class="b" x="696" y="494">sierra</text><text x="696" y="544">Triangular</text>
+  <g fill="none" stroke="#93a8c6" stroke-width="2"><circle cx="590" cy="421" r="6"/><circle cx="590" cy="480" r="6"/><circle cx="590" cy="539" r="6"/></g>
+  <circle cx="590" cy="480" r="3.5" fill="#38a8ff"/>
+
+  <rect class="inner" x="580" y="580" width="220" height="44" rx="8"/>
+  <text class="m b" x="690" y="598">Conversor exponencial</text>
+  <text class="m s" x="690" y="615">entrada de Pitch (1 V/oct)</text>
+  <text class="s m" x="690" y="652">Selector de forma de onda ↑</text>
+
+  <!-- ===================== 3. VCF ===================== -->
+  <rect class="card" x="880" y="330" width="260" height="340" rx="14"/>
+  <text class="t" x="900" y="360">3 · VCF</text>
+  <text class="s" x="900" y="379">Filtro pasa-bajos por voltaje</text>
+  <rect class="inner" x="900" y="395" width="220" height="140" rx="8"/>
+  <path class="sch" style="stroke:#5a7aa8" d="M915 410V515H1108"/>
+  <path class="wave audio" d="M915 458H990C1020 458 1025 420 1040 420S1058 490 1100 513"/>
+  <path d="M1040 405V515" stroke="#ff9a2e" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text class="tc m" x="1040" y="530">fc</text>
+  <text class="s" x="920" y="411">Ganancia</text><text class="s e" x="1108" y="530">f</text>
+  <use href="#knob" x="955" y="592"/><path class="wave" stroke="#e6eef9" d="M955 592L971 578"/>
+  <use href="#knob" x="1065" y="592"/><path class="wave" stroke="#e6eef9" d="M1065 592L1048 580"/>
+  <text class="b m" x="955" y="645">Cutoff</text><text class="b m" x="1065" y="645">Resonance</text>
+
+  <!-- ===================== 4. VCA ===================== -->
+  <rect class="card" x="1200" y="330" width="200" height="340" rx="14"/>
+  <text class="t" x="1220" y="360">4 · VCA</text>
+  <text class="s" x="1220" y="379">Amplificador controlado</text>
+  <text class="s" x="1220" y="395">por voltaje</text>
+  <path class="amp" d="M1245 425V535L1355 480Z"/>
+  <text class="b m" x="1278" y="485">VCA</text>
+  <path class="w audio" d="M1200 480H1245M1355 480H1400"/>
+  <path class="w cv" d="M1300 670V510" marker-end="url(#aC)"/>
+  <text class="tc" x="1310" y="570">CV de</text><text class="tc" x="1310" y="587">volumen</text>
+
+  <!-- ===================== SALIDA ===================== -->
+  <rect class="card" x="1450" y="370" width="130" height="250" rx="14"/>
+  <text class="b m" x="1515" y="397">Audio Out</text>
+  <path class="amp" d="M1478 465H1494L1520 442V518L1494 495H1478Z"/>
+  <path class="wave audio" d="M1531 464Q1543 480 1531 496M1542 453Q1564 480 1542 507"/>
+  <circle cx="1515" cy="565" r="22" class="amp"/><circle cx="1515" cy="565" r="9" fill="#38a8ff"/>
+  <text class="s m" x="1515" y="607">Jack 6,35 mm</text>
+
+  <!-- ===================== 6. ADSR ===================== -->
+  <rect class="card" x="880" y="740" width="390" height="200" rx="14"/>
+  <text class="t" x="900" y="768">6 · Generador de envolvente ADSR</text>
+  <rect class="inner" x="900" y="780" width="350" height="148" rx="8"/>
+  <path class="sch" style="stroke:#5a7aa8" d="M915 790V900H1238"/>
+  <path d="M975 795V900M1040 795V900M1155 795V900" stroke="#2a4263" stroke-dasharray="4 4"/>
+  <path class="wave cv" d="M915 900L975 800L1040 840H1155L1230 900"/>
+  <text class="b m" x="945" y="919">Attack</text><text class="b m" x="1007" y="919">Decay</text><text class="b m" x="1097" y="919">Sustain</text><text class="b m" x="1192" y="919">Release</text>
+  <path class="wave gate" d="M915 893H920V874H1155V893H1230" style="stroke-width:1.5;opacity:.75"/>
+  <text class="tg" x="1085" y="868">Gate</text>
+
+  <!-- ===================== CABLEADO ===================== -->
+  <!-- CV de pitch -->
+  <path class="w cv" d="M240 650H530V602H580" marker-end="url(#aC)"/>
+  <circle cx="265" cy="650" r="5" fill="#ff9a2e"/>
+  <text class="b tc" x="500" y="672">CV</text><text class="tc" x="500" y="689">(Pitch)</text>
+  <!-- Gate -->
+  <path class="w gate" d="M450 805H530V840H880" marker-end="url(#aG)"/>
+  <text class="b tg" x="545" y="830">GATE (disparo) → inicia la envolvente</text>
+  <!-- Audio -->
+  <path class="w audio" d="M790 480H880" marker-end="url(#aA)"/>
+  <path class="w audio" d="M1140 480H1200" marker-end="url(#aA)"/>
+  <path class="w audio" d="M1400 480H1450" marker-end="url(#aA)"/>
+  <text class="b ta m" x="850" y="468">Audio</text><text class="b ta m" x="1170" y="468">Audio</text><text class="b ta m" x="1425" y="468">Out</text>
+  <!-- Modulación LFO -->
+  <path class="w mod" d="M690 240V330" marker-end="url(#aM)"/>
+  <path class="w mod" d="M930 240V330" marker-end="url(#aM)"/>
+  <text class="b tm" x="702" y="283">Vibrato</text><text class="s" x="702" y="301">modula el tono</text>
+  <text class="b tm" x="942" y="283">Wah-wah / barrido</text><text class="s" x="942" y="301">modula el corte (fc)</text>
+  <!-- Envolvente -->
+  <path class="w cv" d="M1270 840H1300V670"/>
+  <text class="b tc" x="1312" y="748">Envolvente → VCA</text><text class="s" x="1312" y="766">control principal</text>
+  <path class="w opt" d="M1010 740V670" marker-end="url(#aC)"/>
+  <text class="b tc" x="1022" y="702">Envolvente → VCF</text><text class="s" x="1022" y="720">opcional (corte)</text>
+</svg>
+</main>
+</body>
+</html>
